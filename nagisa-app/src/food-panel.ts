@@ -1,4 +1,4 @@
-import { createElement as h, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { createElement as h, type ChangeEvent } from 'react';
 import { canClaimBread, foodIds, foods, foodUnavailable, previewFood, purchaseUnavailable,
   type Care, type CareResponse, type FoodId } from './care';
 import { foodArt } from './food-art';
@@ -23,9 +23,9 @@ function feed(state: Care, id: FoodId, epoch: number, submit: Submit, onSuccess?
 }
 
 export function Backpack({ state, gameBusy, busy, submit, epoch }: Props) {
-  const stocked = foodIds.filter((id) => id === 'bread' || state.inventory[id] > 0);
-  return h('section', { className: 'backpack', 'aria-labelledby': 'backpack-heading' },
-    h('h2', { id: 'backpack-heading' }, '背包'),
+  const stocked = foodIds.filter((id) => state.inventory[id] > 0);
+  return h('section', { className: 'backpack', 'aria-label': '背包食物' },
+    stocked.length === 0 && h('p', { className: 'journal-empty' }, '背包里还没有食物。'),
     stocked.map((id) => {
       const unavailable = foodUnavailable(state, id, gameBusy);
       const detailId = id === 'bread' ? 'bread-effect' : `effect-${id}`;
@@ -45,17 +45,19 @@ export function Backpack({ state, gameBusy, busy, submit, epoch }: Props) {
   );
 }
 
-export function SnackShop({ state, gameBusy, busy, submit, epoch }: Props) {
-  const [quantities, setQuantities] = useState<Record<FoodId, string>>({ bread: '1', redBeanBread: '1', dangoSnack: '1' });
-  const [purchase, setPurchase] = useState<{ id: FoodId; quantity: number }>();
-  const receipt = useRef<HTMLDivElement>(null);
+export type Purchase = { id: FoodId; quantity: number };
+export type Quantities = Record<FoodId, string>;
+
+export function SnackShop({ state, gameBusy, busy, submit, epoch, quantities, setQuantity, purchase, setPurchase }: Props & {
+  quantities: Quantities;
+  setQuantity(id: FoodId, value: string): void;
+  purchase?: Purchase;
+  setPurchase(purchase?: Purchase): void;
+}) {
   const feedReason = purchase && foodUnavailable(state, purchase.id, gameBusy);
-  useEffect(() => {
-    if (purchase) receipt.current?.scrollIntoView({ block: 'nearest' });
-  }, [purchase]);
 
   return h('section', { className: 'snack-shop', 'aria-label': '零食店' },
-    purchase && h('div', { className: 'shop-receipt', ref: receipt },
+    purchase && h('div', { className: 'shop-receipt', id: 'shop-receipt', tabIndex: -1 },
       h('p', { role: 'status' }, `${foods[purchase.id].name} ×${purchase.quantity} 已放入背包。`),
       h('button', { type: 'button', disabled: busy || Boolean(feedReason),
         'aria-describedby': feedReason ? 'quick-feed-reason' : undefined,
@@ -82,7 +84,7 @@ export function SnackShop({ state, gameBusy, busy, submit, epoch }: Props) {
             'aria-label': `${name}数量`, 'aria-describedby': quote,
             onChange: (event: ChangeEvent<HTMLInputElement>) => {
               const value = event.currentTarget.value;
-              setQuantities((current) => ({ ...current, [id]: value }));
+              setQuantity(id, value);
             },
           })),
           h('button', { type: 'button', disabled: busy || Boolean(unavailable), 'aria-describedby': quote,

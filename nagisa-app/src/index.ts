@@ -369,11 +369,15 @@ async function startPet(): Promise<void> {
       return;
     }
 
+    const area = screen.getDisplayMatching(petWindow.getBounds()).workArea;
+    const width = Math.min(680, area.width);
+    const height = Math.min(520, area.height);
     const window = new BrowserWindow({
       title: '渚的手账',
       icon,
-      width: 420,
-      height: 480,
+      width, height,
+      x: area.x + Math.floor((area.width - width) / 2),
+      y: area.y + Math.floor((area.height - height) / 2),
       show: false,
       autoHideMenuBar: true,
       webPreferences,
@@ -395,6 +399,7 @@ async function startPet(): Promise<void> {
     journalContents.on('did-start-navigation', ({ isMainFrame, isSameDocument }) => {
       if (isMainFrame && !isSameDocument) ready = false;
     });
+    journalContents.ipc.handle('settings:read', readSettings);
     journalContents.ipc.handle('settings:open', (event) => {
       if (event.senderFrame !== journalContents.mainFrame) throw new Error('无效的设置请求');
       openSettings();

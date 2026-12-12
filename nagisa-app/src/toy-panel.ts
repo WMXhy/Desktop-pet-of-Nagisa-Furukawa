@@ -4,7 +4,7 @@ import miniStage from './assets/items/mini_stage.png';
 import { hugUnavailable, toyIds, toyPurchaseUnavailable, toys, type Care, type CareResponse, type ToyId } from './care';
 import type { DangoMode } from './dango';
 
-const toyDetails = {
+export const toyDetails = {
   dangoPlush: { icon: dangoPlush, use: '可以抱一抱，也能解锁猜团子的玩偶主题。', mode: 'plush', play: '玩偶主题猜团子' },
   miniStage: { icon: miniStage, use: '解锁台词接龙，和渚一起排练。', mode: 'lines', play: '台词接龙' },
 } satisfies Record<ToyId, { icon: string; use: string; mode: DangoMode; play: string }>;
@@ -27,7 +27,7 @@ export function ToyShop({ state, busy, submit, openGame, epoch }: Props) {
     const quote = unavailable ?? `买后剩 ${state.coins - price} 币`;
     return h('article', { className: 'shop-product toy-product', key: id, 'aria-labelledby': `toy-${id}` },
       h('div', { className: 'shop-product-summary' }, h('img', { src: icon, alt: '', width: 48, height: 48 }),
-        h('div', null, h('h2', { id: `toy-${id}` }, name), h('p', null, use))),
+        h('div', null, h('h2', { id: `toy-${id}`, tabIndex: -1 }, name), h('p', null, use))),
       h('div', { className: 'shop-purchase' },
         h('p', { id: `toy-quote-${id}` }, owned ? '已拥有' : `${price} 币 · ${quote}`),
         owned
@@ -43,10 +43,9 @@ export function ToyShop({ state, busy, submit, openGame, epoch }: Props) {
 
 export function OwnedToys({ state, busy, gameBusy, submit, openGame }: Props) {
   const owned = toyIds.filter((id) => state.ownedToys[id]);
-  if (owned.length === 0) return null;
+  if (owned.length === 0) return h('p', { className: 'journal-empty' }, '背包里还没有玩具。');
   const hugReason = hugUnavailable(state, gameBusy);
-  return h('section', { className: 'owned-toys', 'aria-labelledby': 'owned-toys-heading' },
-    h('h3', { id: 'owned-toys-heading' }, '玩具'),
+  return h('section', { className: 'owned-toys', 'aria-label': '已拥有的玩具' },
     owned.map((id) => {
       const { icon, mode, play } = toyDetails[id];
       return h('div', { className: 'owned-toy', key: id },

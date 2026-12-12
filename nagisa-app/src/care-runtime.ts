@@ -29,7 +29,7 @@ export function createCareRuntime(directory: string, fast: boolean, publish: (ch
   let lastDango: { owner: symbol; result: DangoResult } | undefined;
 
   function snapshot(): CareSnapshot {
-    return { ...store.snapshot(), epoch, durations, gameBusy: Boolean(dango), warning };
+    return { ...store.snapshot(), epoch, durations, gameBusy: Boolean(dango), gameMode: dango?.preview.mode, warning };
   }
 
   function schedule() {

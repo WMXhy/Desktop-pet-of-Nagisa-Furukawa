@@ -39,21 +39,17 @@ import hug0 from './assets/hug_dango/000.png';
 import hug1 from './assets/hug_dango/001.png';
 import hug2 from './assets/hug_dango/002.png';
 import hug3 from './assets/hug_dango/003.png';
-import { ActivityPanel } from './activity-panel';
-import { useCareSnapshot } from './care-snapshot';
-import { dangoEnergyCost, dangoHugFrameMs, dangoHugMs, type DangoMode } from './dango';
+import { dangoHugFrameMs, dangoHugMs } from './dango';
 import { DangoPanel } from './dango-panel';
-import { Backpack, SnackShop } from './food-panel';
 import { foodArt, type Frame } from './food-art';
+import { Journal } from './journal';
 import { QuickMenu } from './quick-menu';
-import { RelationshipPanel } from './relationship-panel';
 import { SettingsPanel } from './settings-panel';
-import { defaultSettings, type JournalSection, type SettingsView } from './settings';
+import { defaultSettings, type SettingsView } from './settings';
 import { playChime } from './sound';
 import { companionThreshold, greetingLines, practiceLines, rehearsalFrameMs, relationshipRank } from './relationship';
-import { OwnedToys, ToyShop } from './toy-panel';
-import { activityRules, dangoUnavailable, dramaClubStudyPoints, specialLineStudyPoints, specialStudyLine,
-  type Activity, type ActivityKind, type ActivityRecord, type CareChange, type CareResponse, type FoodId } from './care';
+import { activityRules, dramaClubStudyPoints, specialLineStudyPoints, specialStudyLine,
+  type Activity, type ActivityKind, type ActivityRecord, type CareChange, type FoodId } from './care';
 import './index.css';
 
 const blink: readonly Frame[] = [[half, 80], [shut, 100], [half, 80]];
@@ -457,113 +453,6 @@ function Pet() {
       onLostPointerCapture: cancelPointer,
     }),
     bubble && h('div', { className: 'bubble', role: 'status' }, bubble),
-  );
-}
-
-const journalTabs = { journal: '手账', snacks: '零食店', toys: '玩具店', relationship: '关系' } as const;
-const journalTabIds = ['journal', 'snacks', 'toys', 'relationship'] as const;
-
-function Journal() {
-  const { care, setCare, loadCare } = useCareSnapshot();
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const [page, setPage] = useState<keyof typeof journalTabs>('journal');
-  const requesting = useRef(false);
-  const currentEpoch = useRef(0);
-  currentEpoch.current = care?.epoch ?? 0;
-  const [section, setSection] = useState<{ id: JournalSection }>();
-
-  useEffect(() => {
-    const select = (id: JournalSection) => { setPage('journal'); setSection({ id }); };
-    const unsubscribe = window.pet.onJournalSection(select);
-    window.pet.journalReady();
-    return unsubscribe;
-  }, []);
-
-  useEffect(() => {
-    if (!section || !care?.ok || page !== 'journal') return;
-    const target = section.id === 'feed' ? document.getElementById('backpack-heading')
-      : document.getElementById(`activity-option-${section.id}`) ?? document.getElementById('activities-heading');
-    target?.scrollIntoView({ block: 'start' });
-    setSection(undefined);
-  }, [section, care, page]);
-
-  useEffect(() => { setFeedback(''); }, [care?.epoch]);
-
-  function openGame(mode?: DangoMode) {
-    void window.pet.openDangoGame(mode).catch((error) => {
-      console.error('无法打开小游戏', error);
-      setFeedback('暂时无法打开小游戏，请重试。');
-    });
-  }
-
-  async function submit(request: () => Promise<CareResponse>, message: string, onSuccess?: () => void) {
-    if (!care?.ok || requesting.current) return;
-    const epoch = care.epoch;
-    requesting.current = true;
-    setBusy(true);
-    setFeedback('');
-    try {
-      const result = await request();
-      if (epoch !== currentEpoch.current) return;
-      const state = result.state;
-      if (state) setCare((previous) => previous?.ok && previous.epoch === epoch && state.revision >= previous.state.revision
-        ? { ...previous, state } : previous);
-      setFeedback(result.ok === false ? result.message : message);
-      if (result.ok) onSuccess?.();
-    } catch (error) {
-      console.error('手账无法确认操作结果', error);
-      await loadCare();
-      if (epoch === currentEpoch.current) setFeedback('未收到操作结果，请查看已重新读取的养成状态。');
-    } finally {
-      requesting.current = false;
-      setBusy(false);
-    }
-  }
-
-  const heading = h('header', { className: 'journal-heading' }, h('h1', null, '渚的手账'),
-    h('button', { type: 'button', onClick: () => {
-      void window.pet.openSettings().catch(() => setFeedback('暂时无法打开设置。'));
-    } }, '设置'));
-  if (!care?.ok) {
-    return h('main', { className: 'journal' }, heading,
-      h('p', { role: 'status' }, care?.ok === false ? care.message : '正在读取养成存档…'),
-      care && h('button', { type: 'button', onClick: () => { setCare(undefined); void loadCare(); } }, '重试'),
-    );
-  }
-
-  const { state, notice, gameBusy } = care;
-  const gameReason = dangoUnavailable(state, gameBusy);
-  const stats: [string, number][] = [
-    ['团子币', state.coins], ['饱食', state.fullness], ['精力', state.energy],
-    ['心情', state.mood], ['好感', state.affection], ['学习点', state.studyPoints],
-  ];
-
-  return h('main', { className: 'journal' }, heading,
-    h('dl', { className: 'care-stats' }, stats.map(([label, value]) =>
-      h('div', { key: label }, h('dt', null, label), h('dd', null, value)),
-    )),
-    h('nav', { className: 'journal-nav', 'aria-label': '手账页面' },
-      journalTabIds.map((id) => h('button', { key: id, type: 'button', 'aria-pressed': page === id,
-        onClick: () => { setPage(id); setFeedback(''); } }, journalTabs[id])),
-    ),
-    h('p', { className: 'care-feedback', role: 'status' }, feedback),
-    notice && h('p', { className: 'care-notice' }, notice),
-    care.warning && h('p', { className: 'care-notice', role: 'status' }, care.warning),
-    page === 'snacks' ? h(SnackShop, { key: care.epoch, epoch: care.epoch, state, gameBusy, busy, submit })
-      : page === 'toys' ? h(ToyShop, { key: care.epoch, epoch: care.epoch, state, gameBusy, busy, submit, openGame })
-      : page === 'relationship' ? h(RelationshipPanel, { key: care.epoch, state, gameBusy, busy, submit }) : h('div', { key: care.epoch },
-      h('section', { className: 'journal-game', 'aria-labelledby': 'minigames-heading' },
-        h('div', null, h('h2', { id: 'minigames-heading' }, '小游戏'),
-          h('p', { id: 'dango-entry-detail' }, gameReason ?? `每局消耗 ${dangoEnergyCost} 精力。`)),
-        h('button', { type: 'button', disabled: !gameBusy && Boolean(gameReason), 'aria-describedby': 'dango-entry-detail',
-          onClick: () => openGame(),
-        }, '和渚玩猜团子'),
-      ),
-      h(Backpack, { epoch: care.epoch, state, gameBusy, busy, submit }),
-      h(OwnedToys, { epoch: care.epoch, state, gameBusy, busy, submit, openGame }),
-      h(ActivityPanel, { epoch: care.epoch, state, durations: care.durations, gameBusy, busy, submit }),
-    ),
   );
 }
 
